@@ -35,13 +35,9 @@
 
 ## Nasıl çalışır?
 
-```mermaid
-flowchart LR
-    A["Wikipedia bağlantısı"] --> B["Makale metni"]
-    B --> C["EVREN modeli"]
-    C --> D["Kaynaklı araştırma notları"]
-    D --> E["Kopyala veya Markdown indir"]
-```
+<p align="center">
+  <strong>Wikipedia</strong> → Makale metni → <strong>EVREN</strong> → Kaynaklı notlar → Markdown
+</p>
 
 ## Hızlı başlangıç
 
