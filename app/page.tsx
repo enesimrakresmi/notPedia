@@ -1,23 +1,87 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { SearchBar } from "@/components/SearchBar";
 import { LoadingState } from "@/components/LoadingState";
 import { ResultCard } from "@/components/ResultCard";
 import { ErrorAlert } from "@/components/ErrorAlert";
-import { SummarizeResponse } from "@/lib/types";
+import {
+  AvailableModel,
+  AvailableModelsResponse,
+  OutputLanguage,
+  ResearchStreamEvent,
+  SummarizeResponse,
+} from "@/lib/types";
+import { consumeResearchStream } from "@/lib/research-stream";
+
+type LoadingPhase = "starting" | "article" | "generation";
 
 export default function HomePage() {
-  const [url, setUrl] = useState<string>("");
+  const [sources, setSources] = useState<string[]>([""]);
+  const [question, setQuestion] = useState("");
+  const [outputLanguage, setOutputLanguage] = useState<OutputLanguage>("tr");
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [phase, setPhase] = useState<LoadingPhase>("starting");
   const [result, setResult] = useState<SummarizeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [models, setModels] = useState<AvailableModel[]>([]);
+  const [selectedModel, setSelectedModel] = useState("");
+  const [modelsLoading, setModelsLoading] = useState(true);
+  const [modelsError, setModelsError] = useState<string | null>(null);
+
+  const loadModels = useCallback(async (signal?: AbortSignal) => {
+    setModelsLoading(true);
+    setModelsError(null);
+    try {
+      const response = await fetch("/api/models", { signal });
+      const data = (await response.json()) as AvailableModelsResponse;
+      if (!response.ok) {
+        throw new Error(data.error || "Kullanılabilir modeller alınamadı.");
+      }
+      if (!data.models.length) {
+        setModels([]);
+        setSelectedModel("");
+        throw new Error("EVREN hesabında kullanılabilir model bulunamadı.");
+      }
+
+      setModels(data.models);
+      setSelectedModel((current) =>
+        data.models.some((model) => model.id === current)
+          ? current
+          : data.defaultModel &&
+              data.models.some((model) => model.id === data.defaultModel)
+            ? data.defaultModel
+            : data.models[0].id
+      );
+    } catch (err) {
+      if (!signal?.aborted) {
+        setModelsError(err instanceof Error ? err.message : "Modeller yüklenemedi.");
+      }
+    } finally {
+      if (!signal?.aborted) setModelsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => void loadModels(controller.signal), 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [loadModels]);
 
   const handleSummarize = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!url.trim() || isLoading) return;
+    if (
+      !sources.some((source) => source.trim()) ||
+      !selectedModel ||
+      isLoading ||
+      modelsLoading
+    ) return;
 
     setIsLoading(true);
+    setPhase("starting");
     setError(null);
     setResult(null);
 
@@ -27,32 +91,70 @@ export default function HomePage() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ url: url.trim() }),
+        body: JSON.stringify({
+          sources: sources.map((source) => source.trim()).filter(Boolean),
+          model: selectedModel,
+          question: question.trim(),
+          outputLanguage,
+        }),
       });
 
-      const data: SummarizeResponse = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(
-          data.error || "İşlem sırasında beklenmeyen bir hata oluştu."
-        );
+      if (!response.ok) {
+        const data = (await response.json()) as { error?: string };
+        if (data.error?.includes("Seçilen model artık kullanılabilir değil")) {
+          void loadModels();
+        }
+        throw new Error(data.error || "Araştırma başlatılamadı.");
       }
 
-      setResult(data);
-    } catch (err: any) {
-      setError(err.message || "Ağ bağlantı hatası oluştu.");
+      await consumeResearchStream(response, (event: ResearchStreamEvent) => {
+        if (event.type === "status") {
+          setPhase(event.phase);
+        } else if (event.type === "metadata") {
+          setResult({
+            success: true,
+            title: event.title,
+            sources: event.sources,
+            outputLanguage: event.outputLanguage,
+            model: event.model,
+            modelName: event.modelName,
+            markdown: "",
+            isComplete: false,
+          });
+        } else if (event.type === "delta") {
+          setResult((current) =>
+            current
+              ? { ...current, markdown: current.markdown + event.text }
+              : current
+          );
+        } else if (event.type === "done") {
+          setResult((current) =>
+            current
+              ? {
+                  ...current,
+                  markdown: current.markdown.trim(),
+                  characterCount: event.characterCount,
+                  wordCount: event.wordCount,
+                  usage: event.usage,
+                  isComplete: true,
+                }
+              : current
+          );
+        }
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ağ bağlantı hatası oluştu.");
+      setResult((current) =>
+        current && !current.markdown.trim() ? null : current
+      );
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleClear = () => {
-    setUrl("");
-    setError(null);
-  };
-
   const handleReset = () => {
-    setUrl("");
+    setSources([""]);
+    setQuestion("");
     setResult(null);
     setError(null);
   };
@@ -114,11 +216,20 @@ export default function HomePage() {
             {/* Arama / URL Giriş Çubuğu */}
             <div className="w-full">
               <SearchBar
-                url={url}
-                setUrl={setUrl}
+                sources={sources}
+                onSourcesChange={setSources}
                 onSubmit={handleSummarize}
                 isLoading={isLoading}
-                onClear={handleClear}
+                models={models}
+                selectedModel={selectedModel}
+                onModelChange={setSelectedModel}
+                modelsLoading={modelsLoading}
+                modelsError={modelsError}
+                onRefreshModels={() => void loadModels()}
+                question={question}
+                onQuestionChange={setQuestion}
+                outputLanguage={outputLanguage}
+                onOutputLanguageChange={setOutputLanguage}
               />
             </div>
           </div>
@@ -134,11 +245,11 @@ export default function HomePage() {
         )}
 
         {/* Yükleniyor Durumu */}
-        {isLoading && <LoadingState />}
+        {isLoading && <LoadingState phase={phase} />}
 
         {/* Sonuç Kartı */}
-        {hasResult && !isLoading && (
-          <ResultCard data={result} onReset={handleReset} />
+        {hasResult && (
+          <ResultCard data={result} onReset={handleReset} isStreaming={isLoading} />
         )}
 
         {/* Geometrik Next.js Tarzı 3 Özellik Kartı (Sonuç yokken) */}
@@ -158,7 +269,7 @@ export default function HomePage() {
                 Yapay Zekâ Özeti
               </h3>
               <p className="text-neutral-400 leading-relaxed text-[11px]">
-                GLM-4.7-Flash ile özet, kritik maddeler ve anahtar kavramlar.
+                EVREN Auto Router ile özet, kritik maddeler ve anahtar kavramlar.
               </p>
             </div>
 

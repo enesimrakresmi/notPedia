@@ -18,7 +18,11 @@ export function parseWikipediaUrl(inputUrl: string): WikipediaParsedUrl {
     const hostParts = urlObj.hostname.toLowerCase().split(".");
     const wikiIndex = hostParts.indexOf("wikipedia");
 
-    if (wikiIndex === -1 || hostParts[wikiIndex + 1] !== "org") {
+    if (
+      wikiIndex === -1 ||
+      hostParts[wikiIndex + 1] !== "org" ||
+      wikiIndex + 2 !== hostParts.length
+    ) {
       return {
         isValid: false,
         language: "tr",
@@ -104,14 +108,23 @@ export async function fetchWikipediaArticle(url: string): Promise<WikipediaArtic
   apiUrl.searchParams.set("titles", title);
   apiUrl.searchParams.set("origin", "*");
 
-  const res = await fetch(apiUrl.toString(), {
-    headers: {
-      "User-Agent": "WikiNotBot/1.0 (https://wikinot.app; contact@wikinot.app) NextJS/14",
-      Accept: "application/json",
-    },
-    // Next.js fetch cache ayarı: aynı başlık için 1 saat önbellek
-    next: { revalidate: 3600 },
-  });
+  let res: Response;
+  try {
+    res = await fetch(apiUrl.toString(), {
+      headers: {
+        "User-Agent": "WikiNotBot/1.0 (https://wikinot.app; contact@wikinot.app) NextJS/14",
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(10_000),
+      // Next.js fetch cache ayarı: aynı başlık için 1 saat önbellek
+      next: { revalidate: 3600 },
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError") {
+      throw new Error("Wikipedia API isteği zaman aşımına uğradı.");
+    }
+    throw error;
+  }
 
   if (!res.ok) {
     throw new Error(`Wikipedia API'sine erişilemedi. Durum kodu: ${res.status}`);

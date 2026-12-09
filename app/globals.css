@@ -18,6 +18,36 @@ body {
   background-attachment: fixed;
 }
 
+@keyframes research-progress {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+
+.research-enter {
+  animation: research-enter 240ms ease-out both;
+}
+
+@keyframes research-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .research-enter {
+    animation: none;
+  }
+}
+
 /* Minimalist Scrollbar */
 ::-webkit-scrollbar {
   width: 5px;

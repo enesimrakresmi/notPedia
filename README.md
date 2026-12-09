@@ -11,10 +11,10 @@
 
 **`Wikipedia → AI → Ders Notu`** — sıfırdan sonuca, saniyeler içinde.
 
-[![Next.js](https://img.shields.io/badge/Next.js_14-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![GLM-4.7](https://img.shields.io/badge/Z.ai_GLM--4.7-FF6B35?style=for-the-badge&logo=openai&logoColor=white)](https://api.z.ai/)
+[![EVREN](https://img.shields.io/badge/EVREN-OpenAI_Compatible-6246EA?style=for-the-badge&logo=openai&logoColor=white)](https://evren.ssyz.org.tr/llm-inference)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
 
 </div>
@@ -25,7 +25,7 @@
 
 **notPedia**, bir Wikipedia bağlantısını yapıştırdığında sihir başlayan bir araçtır.
 
-Makaleyi çeker → GLM-4.7-Flash ile işler → Yapılandırılmış ders notuna dönüştürür.  
+Makaleyi çeker → EVREN Auto Router ile işler → Yapılandırılmış ders notuna dönüştürür.
 Sonucu ekranda görürsün, bir tıkla kopyalarsın ya da `.md` dosyası olarak indirirsin.
 
 > Karmaşıklığı gizle. Sadeliği göster.
@@ -41,9 +41,19 @@ Sonucu ekranda görürsün, bir tıkla kopyalarsın ya da `.md` dosyası olarak 
 │     · Mobil linkler & yönlendirmeler otomatik çözülür   │
 │     · Reklamsız, saf düz metin çekimi                   │
 ├─────────────────────────────────────────────────────────┤
-│  &  Z.ai GLM-4.7-Flash Entegrasyonu                     │
+│  &  EVREN OpenAI Uyumlu API Entegrasyonu                │
 │     · Özet  ·  Önemli Noktalar                          │
 │     · Anahtar Terimler  ·  Çıkarımlar                   │
+│     · Hesapta kullanılabilir model seçimi               │
+│     · Model açıklaması ve çıktı dili seçimi              │
+│     · Birden fazla Wikipedia kaynağını birlikte araştırma│
+│     · EVREN döndürdüğünde giriş/çıkış token kullanımı    │
+│     · İsteğe bağlı araştırma odağı                        │
+│     · Yanıtların aşamalı akışı                          │
+├─────────────────────────────────────────────────────────┤
+│  &  İçeriğe Uygun Araştırma Görselleri                  │
+│     · Grafik · karşılaştırma · zaman çizelgesi          │
+│     · Süreç akışı · formül · bilgi kartları             │
 ├─────────────────────────────────────────────────────────┤
 │  &  Zengin Markdown Çıktı                               │
 │     · react-markdown + remark-gfm                       │
@@ -62,12 +72,12 @@ Sonucu ekranda görürsün, bir tıkla kopyalarsın ya da `.md` dosyası olarak 
 
 | Katman | Teknoloji |
 |:--|:--|
-| **Framework** | Next.js 14 — App Router |
+| **Framework** | Next.js 16 — App Router |
 | **Dil** | TypeScript 5 |
 | **Stil** | Tailwind CSS + @tailwindcss/typography |
 | **Markdown** | react-markdown · remark-gfm |
 | **İkonlar** | Lucide React |
-| **Yapay Zekâ** | Z.ai GLM-4.7-Flash |
+| **Yapay Zekâ** | EVREN LLM API — kullanılabilir model seçimi |
 | **API Katmanı** | Next.js Route Handlers (Edge Ready) |
 
 ---
@@ -79,14 +89,14 @@ notPedia/
 │
 ├── app/
 │   ├── api/summarize/
-│   │   └── route.ts          ← Wikipedia + Z.ai orkestrasyon
+│   │   └── route.ts          ← Wikipedia + EVREN orkestrasyon
 │   ├── globals.css           ← Cam efektleri & özel stiller
 │   ├── layout.tsx            ← Kök layout · SEO meta
 │   └── page.tsx              ← Ana UI & state yönetimi
 │
 ├── components/
 │   ├── Header.tsx            ← Üst gezinme & logo
-│   ├── SearchBar.tsx         ← URL girişi & örnek etiketler
+│   ├── SearchBar.tsx         ← Kaynaklar, dil, model ve odak
 │   ├── LoadingState.tsx      ← Animasyonlu yükleme kartı
 │   ├── ResultCard.tsx        ← Markdown render · kopyala · indir
 │   └── ErrorAlert.tsx        ← Hata & yönlendirme kartı
@@ -94,7 +104,7 @@ notPedia/
 ├── lib/
 │   ├── types.ts              ← TypeScript arayüzleri
 │   ├── wikipedia.ts          ← URL ayrıştırıcı & API istemcisi
-│   └── zai.ts                ← GLM-4.7-Flash istemcisi
+│   └── evren.ts              ← EVREN OpenAI uyumlu istemcisi
 │
 ├── .env.local.example        ← Çevre değişkeni şablonu
 └── next.config.mjs
@@ -123,17 +133,18 @@ npm install
 cp .env.local.example .env.local
 ```
 
-`.env.local` içine anahtarını yapıştır:
+`.env.local` içine EVREN'den oluşturduğun API anahtarını ekle:
 
 ```env
-ZAI_API_KEY=your_zai_api_key_here
-
-# Opsiyonel
-ZAI_BASE_URL=https://api.z.ai/api/paas/v4/chat/completions
+EVREN_API_KEY=your_evren_api_key_here
+EVREN_API_BASE_URL=https://evren-llmapi.ssyz.org.tr/v1
+EVREN_MODEL=auto
 ```
 
-> **API Anahtarı nereden alınır?**  
-> → [Z.ai](https://api.z.ai/) veya [Zhipu AI BigModel](https://open.bigmodel.cn/) — ücretsiz hesap yeterli.
+`auto`, EVREN'in uygun çevrimiçi modeli otomatik seçmesini sağlar. API anahtarını yalnızca sunucu tarafında kullanılan `.env.local` dosyasında tut; istemci koduna veya Git'e ekleme.
+
+> - **API anahtarı:** [EVREN API Keys](https://evren.ssyz.org.tr/api-keys)
+> - **API dokümantasyonu:** [EVREN LLM Çıkarımı](https://evren.ssyz.org.tr/llm-inference)
 
 ### 4 — Geliştirme Sunucusunu Başlat
 
@@ -142,6 +153,12 @@ npm run dev
 ```
 
 `http://localhost:3000` — açılır, kullanıma hazır.
+
+### Testler
+
+```bash
+npm test
+```
 
 ### 5 — Production Derlemesi
 
@@ -155,13 +172,13 @@ npm run start
 ## `◈` Nasıl Kullanılır?
 
 ```
-1.  Herhangi bir Wikipedia makale linkini kopyala
+1.  Bir ila beş Wikipedia makale bağlantısı ekle
         ↓
-2.  notPedia arama kutusuna yapıştır
+2.  Modeli ve yanıt dilini seç
         ↓
-3.  "Özetle" butonuna bas
+3.  İstersen araştırma odağını ekle ve araştırmayı başlat
         ↓
-4.  Yapılandırılmış ders notunu oku / kopyala / indir
+4.  Kaynaklı raporu oku; token kullanımını gör, kopyala veya indir
 ```
 
 **Desteklenen link formatları:**
@@ -177,22 +194,14 @@ https://de.wikipedia.org/wiki/K%C3%BCnstliche_Intelligenz  ← kodlanmış URL
 
 ## `◈` Yapay Zekâ Çıktı Formatı
 
-Her özet dört bölümden oluşur:
+Yanıt, bir ila beş Wikipedia kaynağının sentezini, seçilen çıktı dilini ve araştırma odağını dikkate alır. Markdown metni akış sırasında gösterilir; görsel türü konuya göre seçilir: genel kişi/ülke/kurum profillerinde anlamlı ölçüler için istatistik kartları, tarih odaklı sorularda zaman çizelgesi, karşılaştırmalarda tablo, süreçlerde akış kullanılır. Zaman çizelgesi her yanıt için varsayılan değildir. Bu bileşenler sayfa içinde çizilen grafik, tablo veya bilgi kartlarıdır; fotoğraf ya da yapay zekâ görseli üretilmez. Kopyalama ve `.md` indirme sırasında yapılandırılmış bloklar ham JSON yerine taşınabilir Markdown tablolarına ve listelerine dönüştürülür. EVREN model kataloğu beş dakika cachelenir; aynı model listesi kısa aralıklarla tekrar çekilmez. Metin üretmeyen karar/OCR modelleri araştırma seçeneklerine dahil edilmez. Katalogda `reasoning_effort` desteği belirtilen modellere düşük akıl yürütme düzeyi gönderilir; desteklenmiyorsa bu parametre olmadan tekrar denenir. Yanıt kısa ve tamamlanmış tutulmaya çalışılır; çıkış tokenı üst sınırı model bağlamına göre en fazla 4.000'dir ve model bu sınıra ulaştığını bildirirse yanıt eksik olarak işaretlenir. EVREN akışında token kullanımı döndürülmezse arayüz bunun mevcut olmadığını açıkça belirtir; token sayısı tahmini değerle değiştirilmez. Model güç profili de katalog metaverisi yoksa yalnızca adından tahmin edilir ve böyle olduğu işaretlenir.
 
 ```markdown
 ## 📌 Özet
 Makalenin ana fikrini özetleyen kısa paragraf.
 
-## ⚡ Önemli Noktalar
-- Madde 1
-- Madde 2
-
-## 🔑 Anahtar Terimler & Kişiler
-| Terim | Açıklama |
-| ----- | -------- |
-
-## 💡 Çıkarımlar & Bağlantılar
-Konuyu derinleştiren bağlamsal yorumlar.
+## Bağlama uygun bölümler
+Başlıklar araştırma içeriğine göre değişir; yapılandırılmış görseller akış sırasında hazır oldukça oluşturulur.
 ```
 
 ---
